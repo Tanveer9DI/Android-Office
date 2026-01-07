@@ -2,27 +2,54 @@ package com.zjtone.androidoffice;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.support.v7.app.AppCompatActivity;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ListView;
 import android.widget.RelativeLayout;
 
 import com.wxiwei.office.IOffice;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
     private IOffice iOffice;
+    private ListView recentFilesList;
+    private ArrayList<String> recentFiles;
+    private ArrayAdapter<String> recentFilesAdapter;
+    private SharedPreferences sharedPreferences;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
         final RelativeLayout relativeLayout = findViewById(R.id.outlayout);
         Button button = findViewById(R.id.button);
+        recentFilesList = findViewById(R.id.recent_files_list);
+
+        sharedPreferences = getSharedPreferences("RecentFiles", MODE_PRIVATE);
+        Set<String> savedRecentFiles = sharedPreferences.getStringSet("files", new HashSet<String>());
+        recentFiles = new ArrayList<>(savedRecentFiles);
+        recentFilesAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, recentFiles);
+        recentFilesList.setAdapter(recentFilesAdapter);
+
+        recentFilesList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                String filePath = recentFiles.get(position);
+                iOffice.openFile(filePath);
+            }
+        });
+
         iOffice = new IOffice() {
             @Override
             public Activity getActivity() {
@@ -72,7 +99,17 @@ public class MainActivity extends AppCompatActivity {
                 case 1:
                     Uri uri = data.getData();
                     if (uri != null) {
-                        iOffice.openFile("" + uri.getPath());
+                        String filePath = "" + uri.getPath();
+                        iOffice.openFile(filePath);
+                        if (!recentFiles.contains(filePath)) {
+                            recentFiles.add(0, filePath);
+                            recentFilesAdapter.notifyDataSetChanged();
+
+                            Set<String> newRecentFiles = new HashSet<>(recentFiles);
+                            SharedPreferences.Editor editor = sharedPreferences.edit();
+                            editor.putStringSet("files", newRecentFiles);
+                            editor.apply();
+                        }
                     }
                     break;
             }
